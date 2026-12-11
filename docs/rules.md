@@ -6,7 +6,7 @@ These decisions close the open questions in the 9 December 2026 draft. Where tha
 
 ## Decisions
 
-1. **Flexi baseline and extra days.** Each flexi member has their own baseline days per week. The baseline is at least 2 (the sample uses 2 and 3). Days inside the term, up to that baseline, are confirmed. Further days in the same Monday to Sunday week can be booked freely, subject to availability. They are confirmed extra days. They do not wait for an admin. The member may add up to 5 extra days in the week, and cannot pass 7 days in the week in total. A request past either limit is refused. It is not saved as provisional.
+1. **Flexi baseline and extra days.** Each flexi member has their own baseline days per week. The baseline is at least 2 (the sample uses 2 and 3). Time inside the term, up to that baseline, is confirmed. Further time in the same Monday to Sunday week can be booked freely, subject to availability. It is a confirmed extra day. It does not wait for an admin. The member may add up to 5 extra days in the week, and cannot pass 7 days in the week in total. A full day counts as 1 and a half day counts as 0.5, so the totals move in steps of 0.5. A request past either limit is refused. It is not saved as provisional.
 
 2. **Week, renewal hold, and term dates.** The week runs Monday to Sunday. A dedicated licence blocks its pod for the whole term, then for a further one calendar month (the renewal hold). The app stores the term start and the term end. When a live flexi or dedicated licence ends within the venue heads-up window (35 days in the sample), My week shows a banner and Admin lists it. Booking is still allowed on and before the end date.
 
@@ -25,16 +25,18 @@ The 9 December draft asked whether the weekly number was a cap, and whether extr
 
 ## What counts as a day
 
-The usage rule in the sample is `one-day`.
+The sample sets `halfDayCountsAs` to 0.5. Totals are the sum of these weights, kept to one decimal place so a half never shows up as a long fraction.
 
-- A full day counts as one day.
-- A morning or an afternoon counts as one day.
-- Morning and afternoon on the same date count as one day, even if they are on different pods, as long as the times do not overlap.
-- The two halves cannot overlap in time for the same member either. A full day already covers the afternoon, so a second pod that afternoon is refused.
-- Saturday and Sunday count when the venue is open. This sample is open seven days, and the weekly maximum is 7, so a member can fill the whole week and no further day exists to book.
-- Provisional days count towards the weekly maximum of 7. They do not count as baseline days or as extra days.
+- A full day counts as 1 day.
+- A morning counts as 0.5 days.
+- An afternoon counts as 0.5 days.
+- Two half days count as 1 day. That is true on the same date and on different dates. Two full days and one morning are 2.5 days.
+- The same member cannot overlap their own times. A full day already covers the afternoon, so a second pod that afternoon is refused. Morning and afternoon do not overlap, so both can be booked.
+- Saturday and Sunday count when the venue is open. This sample is open seven days. The weekly maximum is 7.
+- At 6.5 days, a half day still fits and takes the week to 7. A full day would make 7.5 and is refused. The refusal says so in plain words, and says that a half day would still fit.
+- Provisional days use the same weights towards the weekly maximum of 7. They do not count as baseline days or as extra days.
 
-The weekly maximum and the extra-day maximum both apply. For a baseline of 2, five extra days reach exactly 7. For a baseline of 3, the weekly maximum of 7 is reached after four extra days, so the fifth extra day is still refused.
+The weekly maximum and the extra-day maximum both apply. For a baseline of 2, five extra days reach exactly 7. For a baseline of 3, the weekly maximum of 7 is reached after four extra days, so a further half day is still refused. A booking that crosses the baseline is marked extra, and the totals show the split. For example, 1.5 days booked and then a full day finishes the baseline of 2 and adds 0.5 extra.
 
 ## Check order
 
@@ -53,15 +55,14 @@ Each request is one member, one space, one date, and one slot preset. The engine
    - After the end date once the licence has lapsed: refuse. Do not add a new day. Existing provisional days in that month stay where they are.
    - Before the start date, or after the following month: refuse.
 9. **A trial is a single date.** A second date is refused. The other half of the same date is allowed and stays on the same status. A new trial booking is provisional until an admin confirms it.
-10. **Flexi quota, for a new date inside the term.**
-    - Count distinct dates already booked that week.
-    - If this date is already one of them (the other half), keep the same status and do not use another day.
-    - If the week would pass 7 days, refuse.
-    - If the extra days would pass 5 above the baseline, refuse.
-    - If the in-term days so far are under the baseline, confirm.
-    - Otherwise confirm as an extra day.
+10. **Flexi quota, inside the term.** Add the weight of the slot (1 or 0.5) to the week.
+    - If the week would pass 7, refuse. At 6.5 a half day is still accepted and a full day is not.
+    - If the extra time would pass 5 above the baseline, refuse. The same half-day exception applies when only 0.5 of extra time is left.
+    - If the whole of this booking fits in the baseline still left, confirm it.
+    - If the baseline is already full, confirm it as an extra day.
+    - If it crosses the baseline, confirm it as an extra day and say how much finishes the baseline and how much is extra.
 
-Adding the other half of a day the member already has does not change the counts, and it keeps that day's status. A new day does not change the status of days already booked. Confirmed days fill the baseline. Further days are extra. If you cancel a confirmed day and that week still has an extra day, the earliest extra day becomes confirmed. Provisional and trial rows are left as they are. A provisional day an admin has confirmed, on a date outside the term, stays confirmed and does not fill the baseline.
+The other half of a date adds 0.5. It does not stay at the same weekly total. Adding a booking does not change the status of bookings already saved. If you cancel a confirmed booking and a later extra booking fits entirely in the baseline space left, that extra booking becomes confirmed. Provisional and trial rows are left as they are. A provisional day an admin has confirmed, on a date outside the term, stays confirmed and does not fill the baseline.
 
 ## Statuses
 
@@ -101,10 +102,11 @@ The December draft would have saved Friday as provisional. That is not the rule 
 | Licence ends mid-week (Member C ends Wednesday 13 January 2027) | The Monday to Sunday week still has the full baseline. Only dates on or before 13 January can be confirmed or extra. Thursday 14 January through 13 February can be provisional. After 13 February the date is refused. |
 | Short first or last week | The quota is still the full baseline. The week is always Monday to Sunday, even if the term covers only part of it. |
 | Half day, other half free | The other half stays bookable. The cell shows the two halves separately. |
-| Same member, morning then afternoon | Allowed when the times do not overlap. Usage stays at one day. |
+| Same member, morning then afternoon | Allowed when the times do not overlap. The second half adds 0.5. Together they are 1 day. |
 | Full day already booked that date | The afternoon overlaps, on the same pod or another. Refused. |
 | Two people want the same slot | The first booking holds it, even if it is provisional. The second request is refused. There is nothing for an admin to pick between, because the overlap never lands. |
-| Extra day past 5, or week past 7 | Refused, with the limit in plain words. Not saved as provisional. |
+| Week already at 6.5 | A half day is allowed and makes 7. A full day is refused, because it would make 7.5. The message says a half day would still fit. |
+| Extra time past 5, or week past 7 | Refused, with the limit in plain words. Not saved as provisional. |
 | Provisional day when the licence lapses | Kept if the date is in the month after the end. Listed for the admin with Confirm and Release. Not dropped on its own. |
 | New booking after lapse | Refused, including the other half of a day that is already provisional. |
 | Confirmed day after the end date | The member cannot create one. An admin can confirm a kept provisional day. That confirmation is deliberate, and the row then shows as confirmed. |
@@ -124,7 +126,8 @@ Plain wording the prototype uses, in short:
 - Full day on D6 on 18 December: "Member D has the morning on D6 (08:00 to 12:30). The afternoon is still free."
 - Member A booking the afternoon of 18 December on another pod: "You already have a full day on D4 that covers this time."
 - Member E booking anything new: "This licence ended on 30 November 2026. New days cannot be booked."
-- A third day for Member A in that week: it is not a refusal. It is an extra day, confirmed, and the text says how many days of 7 are now used.
+- A third full day for Member A in that week: it is not a refusal. It is an extra day, confirmed, and the text says how many days of 7 are now used.
+- A full day when the week is already at 6.5: refused. A morning or an afternoon at 6.5: allowed, and the week is then at 7.
 
 ## Not in this prototype
 

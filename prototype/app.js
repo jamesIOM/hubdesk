@@ -234,16 +234,63 @@ function freeParts(data, spaceId, date) {
   });
 }
 
-function weekUsage(data, memberId, date) {
+function toHalves(days) {
+  return Math.round(Number(days) * 2);
+}
+
+function formatDays(halves) {
+  const n = Math.trunc(halves);
+  const abs = Math.abs(n);
+  const whole = Math.floor(abs / 2);
+  const text = abs % 2 ? whole + ".5" : String(whole);
+  return n < 0 ? "-" + text : text;
+}
+
+function daysPhrase(halves) {
+  const text = formatDays(halves);
+  return text === "1" ? "1 day" : text + " days";
+}
+
+function presetHalves(data, preset) {
+  const open = data.venue.openingHours;
+  if (preset && preset.startTime === open.start && preset.endTime === open.end) return 2;
+  return 1;
+}
+
+function bookingHalves(data, booking) {
+  const preset = data.venue.slotPresets.find((p) => p.id === booking.slot);
+  if (preset) return presetHalves(data, preset);
+  if (booking.slot === "morning" || booking.slot === "afternoon") return 1;
+  return 2;
+}
+
+function sumHalves(data, bookings) {
+  return bookings.reduce((total, booking) => total + bookingHalves(data, booking), 0);
+}
+
+function slotSizePhrase(preset) {
+  if (preset.id === "morning") return "morning";
+  if (preset.id === "afternoon") return "afternoon";
+  return "full day";
+}
+
+function weekSnapshot(data, memberId, date) {
   const weekStart = startOfWeek(date, data.venue.weekStart);
   const weekEnd = addDays(weekStart, 6);
   const licence = licenceForMember(data, memberId, date);
   const mine = activeForMember(data, memberId).filter((b) => b.date >= weekStart && b.date <= weekEnd);
-  const dates = [...new Set(mine.map((b) => b.date))].sort();
-  const inTermDates = dates.filter((d) => {
-    return licence && isWithinTerm(licence, d) && mine.some((b) => b.date === d && (b.status === "confirmed" || b.status === "extra"));
+  const inTerm = mine.filter((b) => {
+    return licence && isWithinTerm(licence, b.date) && (b.status === "confirmed" || b.status === "extra");
   });
-  return { weekStart, weekEnd, licence, mine, dates, inTermDates };
+  return {
+    weekStart,
+    weekEnd,
+    licence,
+    mine,
+    inTerm,
+    capH: sumHalves(data, mine),
+    inH: sumHalves(data, inTerm)
+  };
 }
 
 function assess(data, request) {
@@ -324,6 +371,11 @@ function assess(data, request) {
     return fail("overlap", "That time is taken", detail);
   }
 
+  if (licence.type === "flexi" && !(venue.demoDate > licence.endDate)) {
+    const capBlock = weekCapFailure(data, member, date, preset);
+    if (capBlock) return capBlock;
+  }
+
   const ownClash = activeForMember(data, member.id).find((b) => b.date === date && overlaps(b.startTime, b.endTime, preset.startTime, preset.endTime));
   if (ownClash) {
     const where = spaceById(data, ownClash.spaceId);
@@ -353,7 +405,7 @@ function assess(data, request) {
       return fail("trial-date", "Outside the trial day", "A trial day can only be used on " + fmtLong(licence.startDate) + ".");
     }
     if (window && date >= window.start && date <= window.end && !lapsed) {
-      return decideQuota(data, member, licence, space, date, preset, { postTerm: true, sameDay });
+      return decideQuota(data, member, licence, space, date, preset, { postTerm: true });
     }
     if (date < licence.startDate) {
       return fail("too-early", "Licence not started", "This licence starts on " + fmt(licence.startDate) + ", so this day is too early.");
@@ -370,7 +422,7 @@ function assess(data, request) {
     return decideTrial(data, member, licence, space, date, preset, sameDay);
   }
 
-  return decideQuota(data, member, licence, space, date, preset, { postTerm: false, sameDay });
+  return decideQuota(data, member, licence, space, date, preset, { postTerm: false });
 }
 
 function decideTrial(data, member, licence, space, date, preset, sameDay) {
@@ -388,7 +440,7 @@ function decideTrial(data, member, licence, space, date, preset, sameDay) {
       status,
       code: "trial-same-day",
       title: "Same trial day",
-      detail: "This is the other half of your trial day, so it does not use a second day. It stays " + statusWord(status).toLowerCase() + ".",
+      detail: "This is the other half of your trial day, so it is still the one trial date. It stays " + statusWord(status).toLowerCase() + ".",
       resultTitle: "Trial day updated",
       resultDetail: "The other half of the trial on " + space.name + " for " + fmtLong(date) + " is saved as " + statusWord(status).toLowerCase() + "."
     });
@@ -403,65 +455,81 @@ function decideTrial(data, member, licence, space, date, preset, sameDay) {
   });
 }
 
+function weekCapFailure(data, member, date, preset) {
+  const maxH = toHalves(data.venue.usage.maxDaysPerWeek);
+  const add = presetHalves(data, preset);
+  const snap = weekSnapshot(data, member.id, date);
+  const nextCap = snap.capH + add;
+  if (nextCap <= maxH) return null;
+  let detail = "You have " + daysPhrase(snap.capH) + " booked in the week of " + fmt(snap.weekStart) + ". The maximum is " + formatDays(maxH) + ". This " + slotSizePhrase(preset) + " would make " + formatDays(nextCap) + ", which is over the limit.";
+  if (add > 1 && snap.capH + 1 <= maxH) {
+    detail += " A morning or an afternoon is 0.5 and would still fit.";
+  }
+  return fail("week-cap", "Weekly maximum reached", detail);
+}
+
 function decideQuota(data, member, licence, space, date, preset, opts) {
   const usage = data.venue.usage;
-  const maxDays = usage.maxDaysPerWeek;
-  const maxExtra = usage.maxExtraDaysPerWeek;
-  const baseline = licence.baselineDaysPerWeek || 0;
-  const snap = weekUsage(data, member.id, date);
-  const already = snap.dates.includes(date);
-
-  if (already) {
-    const status = snap.mine.find((b) => b.date === date).status;
-    return pass({
-      status,
-      code: "same-day",
-      title: "Same day",
-      detail: "This is the other half of a day you already have, so it does not use another day. You stay at " + snap.dates.length + " of " + maxDays + " days this week.",
-      resultTitle: "Same day booked",
-      resultDetail: "Booked the other half on " + space.name + " for " + fmtLong(date) + ". It does not use another day. You are at " + snap.dates.length + " of " + maxDays + " days this week."
-    });
-  }
-
-  const nextTotal = snap.dates.length + 1;
-  if (nextTotal > maxDays) {
-    return fail(
-      "week-cap",
-      "Weekly maximum reached",
-      "That would be " + nextTotal + " days in the week of " + fmt(snap.weekStart) + ". The maximum is " + maxDays + ". A morning or an afternoon counts as one day, and both halves of the same date count as one."
-    );
-  }
+  const maxH = toHalves(usage.maxDaysPerWeek);
+  const maxExtraH = toHalves(usage.maxExtraDaysPerWeek);
+  const baselineH = toHalves(licence.baselineDaysPerWeek || 0);
+  const add = presetHalves(data, preset);
+  const snap = weekSnapshot(data, member.id, date);
+  const nextCap = snap.capH + add;
+  const size = slotSizePhrase(preset);
+  const capped = weekCapFailure(data, member, date, preset);
+  if (capped) return capped;
 
   if (opts.postTerm) {
     const window = retentionWindow(data, licence);
+    const total = formatDays(nextCap) + " of " + formatDays(maxH);
     return pass({
       status: "provisional",
       code: "post-term",
       title: "Provisional, after the term",
-      detail: fmt(date) + " is after the term end (" + fmt(licence.endDate) + "). It will be saved as provisional until " + fmt(window.end) + ". It does not use a baseline day. An admin can confirm or release it.",
+      detail: fmt(date) + " is after the term end (" + fmt(licence.endDate) + "). This " + size + " will be saved as provisional until " + fmt(window.end) + ". It does not use a baseline day. You would be at " + total + " days this week.",
       resultTitle: "Provisional day saved",
-      resultDetail: "Saved as provisional on " + space.name + " for " + fmtLong(date) + ". The day is after the term end (" + fmt(licence.endDate) + ") and is held until " + fmt(window.end) + "."
+      resultDetail: "Saved as provisional on " + space.name + " for " + fmtLong(date) + ". The day is after the term end (" + fmt(licence.endDate) + ") and is held until " + fmt(window.end) + ". You are at " + total + " days this week."
     });
   }
 
-  const nextInTerm = snap.inTermDates.length + 1;
-  const nextExtra = nextInTerm - baseline;
-  if (nextExtra > maxExtra) {
-    return fail(
-      "extra-cap",
-      "Extra day limit reached",
-      "You can add up to " + countNoun(maxExtra, "extra day", "extra days") + " on top of your baseline of " + baseline + ", and those are already used. This day was not saved."
-    );
+  const nextIn = snap.inH + add;
+  const room = Math.max(0, baselineH - snap.inH);
+  const nextExtra = Math.max(0, nextIn - baselineH);
+  if (nextExtra > maxExtraH) {
+    let detail = "You can add up to " + daysPhrase(maxExtraH) + " on top of your baseline of " + formatDays(baselineH) + ". This " + size + " would make " + formatDays(nextExtra) + " extra, which is over that limit.";
+    const halfExtra = Math.max(0, snap.inH + 1 - baselineH);
+    if (add > 1 && halfExtra <= maxExtraH && snap.capH + 1 <= maxH) {
+      detail += " A morning or an afternoon is 0.5 and would still fit.";
+    }
+    detail += " This day was not saved.";
+    return fail("extra-cap", "Extra day limit reached", detail);
   }
 
-  if (nextInTerm <= baseline) {
+  const baseUsed = Math.min(baselineH, nextIn);
+  const basePhrase = formatDays(baseUsed) + " of " + formatDays(baselineH);
+  const totalPhrase = formatDays(nextCap) + " of " + formatDays(maxH);
+  const where = space.name + " for " + fmtLong(date);
+
+  if (room > 0 && add <= room) {
     return pass({
       status: "confirmed",
       code: "baseline",
       title: "Confirmed",
-      detail: "This is within your baseline of " + baseline + " days, so it will be confirmed. You would be at " + nextInTerm + " of " + baseline + " baseline days, and " + nextTotal + " of " + maxDays + " days this week.",
+      detail: "This " + size + " is " + daysPhrase(add) + ". It is within your baseline of " + formatDays(baselineH) + ", so it will be confirmed. You would be at " + basePhrase + " baseline days, and " + totalPhrase + " days this week.",
       resultTitle: "Day confirmed",
-      resultDetail: "Confirmed on " + space.name + " for " + fmtLong(date) + ". This is within your baseline of " + baseline + " days. You are at " + nextInTerm + " of " + baseline + " baseline days, and " + nextTotal + " of " + maxDays + " days this week."
+      resultDetail: "Confirmed on " + where + ". This " + size + " is within your baseline of " + formatDays(baselineH) + ". You are at " + basePhrase + " baseline days, and " + totalPhrase + " days this week."
+    });
+  }
+
+  if (room > 0 && add > room) {
+    return pass({
+      status: "extra",
+      code: "extra",
+      title: "Extra day",
+      detail: "This " + size + " is " + daysPhrase(add) + ". It finishes your baseline of " + formatDays(baselineH) + " and adds " + formatDays(add - room) + " as an extra day. You would be at " + basePhrase + " baseline days, " + formatDays(nextExtra) + " extra, and " + totalPhrase + " days this week.",
+      resultTitle: "Extra day booked",
+      resultDetail: "Extra day booked on " + where + ". It finishes your baseline of " + formatDays(baselineH) + " and adds " + formatDays(add - room) + " as an extra day. You are at " + basePhrase + " baseline days, " + formatDays(nextExtra) + " extra, and " + totalPhrase + " days this week."
     });
   }
 
@@ -469,16 +537,20 @@ function decideQuota(data, member, licence, space, date, preset, opts) {
     status: "extra",
     code: "extra",
     title: "Extra day",
-    detail: "Your baseline of " + baseline + " " + (baseline === 1 ? "day is" : "days are") + " already used. This extra day will be confirmed straight away. You would then have " + countNoun(nextExtra, "extra day", "extra days") + ", and " + nextTotal + " of " + maxDays + " days this week.",
+    detail: "Your baseline of " + formatDays(baselineH) + " days is already used. This " + size + " is " + daysPhrase(add) + " of extra time, and it is confirmed straight away. You would be at " + formatDays(nextExtra) + " extra, and " + totalPhrase + " days this week.",
     resultTitle: "Extra day booked",
-    resultDetail: "Extra day booked on " + space.name + " for " + fmtLong(date) + ". Your baseline of " + baseline + " was already used, so this day is confirmed as extra. You are at " + countNoun(nextExtra, "extra day", "extra days") + ", and " + nextTotal + " of " + maxDays + " this week."
+    resultDetail: "Extra day booked on " + where + ". Your baseline of " + formatDays(baselineH) + " was already used, so this " + size + " is confirmed as extra. You are at " + formatDays(nextExtra) + " extra, and " + totalPhrase + " days this week."
   });
+}
+
+function byBookedOrder(a, b) {
+  return a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id);
 }
 
 function normalise(data) {
   for (const licence of data.licences) {
     if (licence.type !== "flexi") continue;
-    const baseline = licence.baselineDaysPerWeek || 0;
+    const baselineH = toHalves(licence.baselineDaysPerWeek || 0);
     const rows = data.bookings.filter((b) => {
       return b.licenceId === licence.id && (b.status === "confirmed" || b.status === "extra") && isWithinTerm(licence, b.date);
     });
@@ -489,16 +561,20 @@ function normalise(data) {
       groups.get(key).push(booking);
     }
     for (const group of groups.values()) {
-      const dates = [...new Set(group.map((b) => b.date))].sort();
-      let confirmed = dates.filter((date) => group.some((b) => b.date === date && b.status === "confirmed"));
-      let extra = dates.filter((date) => !confirmed.includes(date));
-      while (confirmed.length > baseline) extra.push(confirmed.pop());
-      extra.sort();
-      while (confirmed.length < baseline && extra.length) confirmed.push(extra.shift());
-      const confirmedSet = new Set(confirmed);
-      group.forEach((b) => {
-        b.status = confirmedSet.has(b.date) ? "confirmed" : "extra";
-      });
+      const confirmed = group.filter((b) => b.status === "confirmed").sort(byBookedOrder);
+      const extra = group.filter((b) => b.status !== "confirmed").sort(byBookedOrder);
+      const confirmedHalves = () => sumHalves(data, confirmed);
+      while (confirmed.length && confirmedHalves() > baselineH) {
+        const latest = confirmed.pop();
+        latest.status = "extra";
+        extra.push(latest);
+      }
+      extra.sort(byBookedOrder);
+      while (extra.length && confirmedHalves() + bookingHalves(data, extra[0]) <= baselineH) {
+        const next = extra.shift();
+        next.status = "confirmed";
+        confirmed.push(next);
+      }
     }
   }
   return data;
@@ -586,19 +662,23 @@ function usageFor(data, memberId, weekStart) {
   const licence = licenceForWeek(data, memberId, weekStart);
   const weekEnd = addDays(weekStart, 6);
   const mine = activeForMember(data, memberId).filter((b) => b.date >= weekStart && b.date <= weekEnd);
-  const dates = [...new Set(mine.map((b) => b.date))].sort();
-  const inTermDates = dates.filter((d) => {
-    return licence && isWithinTerm(licence, d) && mine.some((b) => b.date === d && (b.status === "confirmed" || b.status === "extra"));
+  const inTerm = mine.filter((b) => {
+    return licence && isWithinTerm(licence, b.date) && (b.status === "confirmed" || b.status === "extra");
   });
-  const baseline = licence && licence.baselineDaysPerWeek ? licence.baselineDaysPerWeek : 0;
+  const inH = sumHalves(data, inTerm);
+  const totalH = sumHalves(data, mine);
+  const baselineH = toHalves(licence && licence.baselineDaysPerWeek ? licence.baselineDaysPerWeek : 0);
+  const maxH = toHalves(data.venue.usage.maxDaysPerWeek);
+  const maxExtraH = toHalves(data.venue.usage.maxExtraDaysPerWeek);
   return {
     licence,
-    total: dates.length,
-    maxDays: data.venue.usage.maxDaysPerWeek,
-    baseline,
-    baselineUsed: Math.min(baseline, inTermDates.length),
-    extraUsed: Math.max(0, inTermDates.length - baseline),
-    maxExtra: data.venue.usage.maxExtraDaysPerWeek
+    total: formatDays(totalH),
+    maxDays: formatDays(maxH),
+    baseline: formatDays(baselineH),
+    baselineUsed: formatDays(Math.min(baselineH, inH)),
+    extraUsed: formatDays(Math.max(0, inH - baselineH)),
+    maxExtra: formatDays(maxExtraH),
+    provisional: formatDays(Math.max(0, totalH - inH))
   };
 }
 
@@ -647,7 +727,8 @@ const api = {
   phaseOf,
   licenceForMember,
   fmt,
-  fmtLong
+  fmtLong,
+  formatDays
 };
 
 const state = {
@@ -742,7 +823,7 @@ function renderGrid() {
   const afternoon = data.venue.slotPresets.find((p) => p.id === "afternoon");
   wrap.append(el("p", {
     class: "lede",
-    text: "Morning is " + morning.startTime + " to " + morning.endTime + ". Afternoon is " + afternoon.startTime + " to " + afternoon.endTime + ". A booked morning leaves the afternoon free."
+    text: "Morning is " + morning.startTime + " to " + morning.endTime + ". Afternoon is " + afternoon.startTime + " to " + afternoon.endTime + ". Each half counts as 0.5 of a day. A booked morning leaves the afternoon free."
   }));
 
   const table = el("table", { class: "week-table" });
@@ -907,9 +988,8 @@ function renderMine() {
     stats.append(stat(String(usage.extraUsed), "Extra days (up to " + usage.maxExtra + ")"));
     stats.append(stat(usage.total + " of " + usage.maxDays, "Days this week"));
     panel.append(stats);
-    const heldOver = usage.total - usage.baselineUsed - usage.extraUsed;
-    let hint = "A morning or an afternoon counts as one day. Both halves of the same date count as one. The week cannot pass " + usage.maxDays + " days.";
-    if (heldOver > 0) hint += " Provisional days in this week: " + heldOver + ". They are not baseline or extra days.";
+    let hint = "A morning or an afternoon counts as 0.5 of a day. Two half days count as 1, on the same date or on different dates. The week cannot pass " + usage.maxDays + " days.";
+    if (usage.provisional !== "0") hint += " Provisional time this week: " + usage.provisional + " days. That counts towards the weekly maximum, not towards the baseline.";
     panel.append(el("p", { class: "hint", text: hint }));
   } else if (licence.type === "dedicated") {
     const hold = renewalWindow(data, licence);

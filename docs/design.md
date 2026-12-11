@@ -15,9 +15,9 @@ Nothing here is a real tenant. Sample people are Member A to Member E. Sample sp
 
 ## Journeys
 
-**Flexi, within the baseline.** The member opens the week, picks a free pod or a free half day, and chooses Full day, Morning, or Afternoon. If the slot is free and the licence is live, the day is confirmed. It counts towards the baseline.
+**Flexi, within the baseline.** The member opens the week, picks a free pod or a free half day, and chooses Full day, Morning, or Afternoon. If the slot is free and the licence is live, it is confirmed. A full day counts as 1 towards the baseline and a half day counts as 0.5.
 
-**Flexi, extra day.** Once the baseline for that Monday to Sunday week is used, further days are still booked straight away, if a slot is free and the week stays within the cap. They are marked Extra, not sent for approval. A morning or an afternoon counts as one day. The two halves of the same date count as one day.
+**Flexi, extra day.** Once the baseline for that Monday to Sunday week is used, further time is still booked straight away, if a slot is free and the week stays within the cap. It is marked Extra, not sent for approval. A full day counts as 1. A morning or an afternoon counts as 0.5. Two half days count as 1, on the same date or on different dates.
 
 **Flexi, after the term end.** A day after the end date, but inside the following month, is saved as provisional. It does not use a baseline day. An admin can confirm or release it. See the rules for what happens when the licence then lapses.
 
@@ -70,7 +70,7 @@ The sample file is [data/sample-data.json](../data/sample-data.json). The fields
 | usage.minBaselineDaysPerWeek | 2 | Smallest baseline a flexi licence should have |
 | usage.maxExtraDaysPerWeek | 5 | Extra days above that person's baseline |
 | usage.maxDaysPerWeek | 7 | Weekly cap, including baseline and extra |
-| usage.halfDayCountsAs | one-day | A half day uses one day; both halves of one date use one day |
+| usage.halfDayCountsAs | 0.5 | A half day counts as 0.5; a full day counts as 1 |
 | slotPresets | full, morning, afternoon | The choices in the booking panel |
 | demoDate | 2026-12-11 | The prototype's "today", so the sample story stays still |
 | sampleWeek | 2026-12-14 | The week the prototype opens on |
@@ -115,7 +115,7 @@ For the selected member and the week on screen:
 - Licence type, baseline days per week, term start and end.
 - A banner when the licence is nearing its end, has lapsed, is a trial, or is dedicated.
 - Usage for the week: baseline against the personal number, extra days, and the total out of 7.
-- Bookings, with Cancel. Cancelling a confirmed day promotes the earliest extra day that week back into the baseline. Adding a day does not change days already booked.
+- Bookings, with Cancel. Cancelling a confirmed booking can bring a later extra booking back into the baseline when the whole of that booking fits in the space left. Adding a booking does not change the status of bookings already saved.
 
 ### Admin
 

@@ -33,7 +33,7 @@
       "minBaselineDaysPerWeek": 2,
       "maxExtraDaysPerWeek": 5,
       "maxDaysPerWeek": 7,
-      "halfDayCountsAs": "one-day"
+      "halfDayCountsAs": 0.5
     },
     "slotPresets": [
       {
