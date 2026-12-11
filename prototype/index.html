@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HubDesk prototype</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231e3a34'/%3E%3Cpath d='M4 12V4h2.4a2.4 2.4 0 0 1 0 4.8H4' fill='none' stroke='%23f3efe4' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to content</a>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <p class="eyebrow">HubDesk prototype</p>
+        <h1 id="venue-name">HubDesk</h1>
+        <p id="venue-meta" class="meta"></p>
+      </div>
+      <div class="toolbar">
+        <div class="field">
+          <label for="member-select">Acting as</label>
+          <select id="member-select"></select>
+        </div>
+        <button type="button" class="btn btn-ghost" id="reset-data">Reset demo data</button>
+      </div>
+    </div>
+  </header>
+  <div class="shell">
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button type="button" class="tab is-active" role="tab" id="tab-grid" data-tab="grid" aria-selected="true" aria-controls="app">Week grid</button>
+      <button type="button" class="tab" role="tab" id="tab-mine" data-tab="mine" aria-selected="false" aria-controls="app">My week</button>
+      <button type="button" class="tab" role="tab" id="tab-admin" data-tab="admin" aria-selected="false" aria-controls="app">Admin</button>
+    </nav>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <main id="app" tabindex="-1"></main>
+  </div>
+  <div id="modal-root"></div>
+  <footer class="foot">
+    <p id="footnote"></p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -18,6 +18,8 @@ From [hub1812.co.uk](https://hub1812.co.uk/workspaces):
 
 ## Roadmap: what I'll build with Grok Build
 
+- Design notes: [docs/design.md](docs/design.md) and [docs/rules.md](docs/rules.md)
+- Prototype: [prototype/](prototype/)
 - **Availability:** members see which of the six desk pods are free on a chosen day.
 - **Booking a day:** members book a pod for a day, and can cancel or move the booking.
 - **My view:** one screen showing me who has booked which pod, and when.

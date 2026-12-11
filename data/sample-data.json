@@ -1,0 +1,247 @@
+{
+  "note": "Fictional sample for the HubDesk prototype. Members A to E and pods D1 to D6 are not real people or tenants.",
+  "venue": {
+    "name": "Sample Venue",
+    "spaceWord": "pod",
+    "spaceWordPlural": "pods",
+    "openingHours": {
+      "start": "08:00",
+      "end": "18:00"
+    },
+    "openDays": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday"
+    ],
+    "weekStart": "monday",
+    "demoDate": "2026-12-11",
+    "sampleWeek": "2026-12-14",
+    "renewalHold": {
+      "length": 1,
+      "unit": "month"
+    },
+    "lapsedProvisionalRetention": {
+      "length": 1,
+      "unit": "month"
+    },
+    "nearingEndOfTermDays": 35,
+    "usage": {
+      "minBaselineDaysPerWeek": 2,
+      "maxExtraDaysPerWeek": 5,
+      "maxDaysPerWeek": 7,
+      "halfDayCountsAs": 0.5
+    },
+    "slotPresets": [
+      {
+        "id": "full",
+        "label": "Full day",
+        "startTime": "08:00",
+        "endTime": "18:00"
+      },
+      {
+        "id": "morning",
+        "label": "Morning",
+        "startTime": "08:00",
+        "endTime": "12:30"
+      },
+      {
+        "id": "afternoon",
+        "label": "Afternoon",
+        "startTime": "12:30",
+        "endTime": "18:00"
+      }
+    ]
+  },
+  "licenceTypes": [
+    {
+      "id": "flexi",
+      "label": "Flexi",
+      "booksDayByDay": true,
+      "hasBaseline": true,
+      "allowsExtraDays": true,
+      "priorityHold": false
+    },
+    {
+      "id": "dedicated",
+      "label": "Dedicated",
+      "booksDayByDay": false,
+      "hasBaseline": false,
+      "allowsExtraDays": false,
+      "priorityHold": true,
+      "renewalHold": true
+    },
+    {
+      "id": "trial",
+      "label": "Trial day",
+      "booksDayByDay": true,
+      "hasBaseline": false,
+      "allowsExtraDays": false,
+      "priorityHold": false,
+      "maxDays": 1,
+      "initialStatus": "provisional"
+    }
+  ],
+  "spaces": [
+    { "id": "D1", "name": "D1" },
+    { "id": "D2", "name": "D2" },
+    { "id": "D3", "name": "D3" },
+    { "id": "D4", "name": "D4" },
+    { "id": "D5", "name": "D5" },
+    { "id": "D6", "name": "D6" }
+  ],
+  "members": [
+    { "id": "member-a", "name": "Member A" },
+    { "id": "member-b", "name": "Member B" },
+    { "id": "member-c", "name": "Member C" },
+    { "id": "member-d", "name": "Member D" },
+    { "id": "member-e", "name": "Member E" }
+  ],
+  "licences": [
+    {
+      "id": "lic-a",
+      "memberId": "member-a",
+      "type": "flexi",
+      "startDate": "2026-12-01",
+      "endDate": "2027-02-28",
+      "baselineDaysPerWeek": 2
+    },
+    {
+      "id": "lic-b",
+      "memberId": "member-b",
+      "type": "dedicated",
+      "spaceId": "D3",
+      "startDate": "2026-10-01",
+      "endDate": "2027-03-31",
+      "baselineDaysPerWeek": null
+    },
+    {
+      "id": "lic-c",
+      "memberId": "member-c",
+      "type": "flexi",
+      "startDate": "2026-10-14",
+      "endDate": "2027-01-13",
+      "baselineDaysPerWeek": 3
+    },
+    {
+      "id": "lic-d",
+      "memberId": "member-d",
+      "type": "trial",
+      "startDate": "2026-12-18",
+      "endDate": "2026-12-18",
+      "baselineDaysPerWeek": null
+    },
+    {
+      "id": "lic-e",
+      "memberId": "member-e",
+      "type": "flexi",
+      "startDate": "2026-09-01",
+      "endDate": "2026-11-30",
+      "baselineDaysPerWeek": 2
+    }
+  ],
+  "bookings": [
+    {
+      "id": "bkg-a-tue",
+      "memberId": "member-a",
+      "licenceId": "lic-a",
+      "spaceId": "D1",
+      "date": "2026-12-15",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "confirmed"
+    },
+    {
+      "id": "bkg-a-thu",
+      "memberId": "member-a",
+      "licenceId": "lic-a",
+      "spaceId": "D2",
+      "date": "2026-12-17",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "confirmed"
+    },
+    {
+      "id": "bkg-a-fri",
+      "memberId": "member-a",
+      "licenceId": "lic-a",
+      "spaceId": "D4",
+      "date": "2026-12-18",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "extra"
+    },
+    {
+      "id": "bkg-c-tue",
+      "memberId": "member-c",
+      "licenceId": "lic-c",
+      "spaceId": "D5",
+      "date": "2026-12-15",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "confirmed"
+    },
+    {
+      "id": "bkg-c-thu",
+      "memberId": "member-c",
+      "licenceId": "lic-c",
+      "spaceId": "D5",
+      "date": "2026-12-17",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "confirmed"
+    },
+    {
+      "id": "bkg-c-sat",
+      "memberId": "member-c",
+      "licenceId": "lic-c",
+      "spaceId": "D5",
+      "date": "2026-12-19",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "confirmed"
+    },
+    {
+      "id": "bkg-d-fri-am",
+      "memberId": "member-d",
+      "licenceId": "lic-d",
+      "spaceId": "D6",
+      "date": "2026-12-18",
+      "startTime": "08:00",
+      "endTime": "12:30",
+      "slot": "morning",
+      "status": "provisional"
+    },
+    {
+      "id": "bkg-e-wed",
+      "memberId": "member-e",
+      "licenceId": "lic-e",
+      "spaceId": "D4",
+      "date": "2026-12-16",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "provisional"
+    },
+    {
+      "id": "bkg-e-23",
+      "memberId": "member-e",
+      "licenceId": "lic-e",
+      "spaceId": "D1",
+      "date": "2026-12-23",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "slot": "full",
+      "status": "provisional"
+    }
+  ]
+}
